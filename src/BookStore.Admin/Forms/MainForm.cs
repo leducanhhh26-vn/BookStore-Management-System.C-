@@ -78,7 +78,7 @@ public class MainForm : Form
 
         // ---------------- Thanh tiêu đề ----------------
         var header = new Panel { Dock = DockStyle.Top, Height = 60, BackColor = Ui.Surface, Padding = new Padding(20, 0, 16, 0) };
-        _title = new Label { Dock = DockStyle.Left, AutoSize = false, Width = 420, Font = Ui.TitleFont, ForeColor = Ui.PrimaryDark, TextAlign = ContentAlignment.MiddleLeft };
+        _title = new Label { Dock = DockStyle.Left, AutoSize = false, Width = 420, Font = Ui.TitleFont, ForeColor = Ui.PrimaryDark, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
         var user = _session.User;
         var userPanel = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, FlowDirection = FlowDirection.LeftToRight, Padding = new Padding(0, 12, 0, 0), WrapContents = false };
         userPanel.Controls.Add(new Label

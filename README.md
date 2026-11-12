@@ -8,7 +8,7 @@
 | Desktop quản trị | Windows Forms (.NET 8) |
 | Cơ sở dữ liệu | Microsoft SQL Server (một database dùng chung) |
 | Truy cập dữ liệu | Entity Framework Core 8 (Code-First + Migrations) |
-| Kiểm thử | xUnit (30 test, SQLite in-memory) |
+| Kiểm thử | xUnit (32 test, SQLite in-memory) |
 
 ## 1. Cấu trúc solution
 
@@ -98,7 +98,7 @@ Demo thêm:
 ```bash
 dotnet test
 ```
-30 test gồm: đặt hàng trừ kho và ghi sổ kho, **không bán vượt tồn khi hai khách đặt cùng lúc**, rollback khi một dòng hết hàng, mã giảm giá (trần giảm, hết lượt, hết hạn), luồng trạng thái đơn, hủy đơn hoàn kho đúng một lần, quyền khách/nhân viên/admin, đăng nhập (sai mật khẩu, bị khóa, sai kênh), đăng ký trùng email/SĐT, phiếu nhập, điều chỉnh kho, ISBN, và kiểm tra dữ liệu mẫu có tồn kho khớp với sổ kho.
+32 test gồm: đặt hàng trừ kho và ghi sổ kho, **không bán vượt tồn khi hai khách đặt cùng lúc**, rollback khi một dòng hết hàng, mã giảm giá (trần giảm, hết lượt, hết hạn), luồng trạng thái đơn, hủy đơn hoàn kho đúng một lần, quyền khách/nhân viên/admin, đăng nhập (sai mật khẩu, bị khóa, sai kênh), đăng ký trùng email/SĐT, phiếu nhập, điều chỉnh kho, ISBN, thống kê doanh thu theo thể loại và theo nhân viên xử lý, và kiểm tra dữ liệu mẫu có tồn kho khớp với sổ kho.
 
 ## 6. Quy tắc nghiệp vụ chính
 

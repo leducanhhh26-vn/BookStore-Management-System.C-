@@ -198,3 +198,65 @@ public class SeederTests
         Assert.True(await db.Orders.AnyAsync(o => o.Status == OrderStatus.Completed));
     }
 }
+
+public class ReportServiceTests
+{
+    /// <summary>Thêm một đơn trực tiếp vào DB để kiểm tra phần thống kê (không qua luồng đặt hàng).</summary>
+    private static void AddOrder(TestDatabase t, OrderStatus status, int? staffId, int bookId, int qty, decimal price, decimal discount = 0)
+    {
+        var order = new Order
+        {
+            CustomerId = t.Customer.Id, HandledById = staffId, Status = status, OrderDate = DateTime.Now,
+            CompletedAt = status == OrderStatus.Completed ? DateTime.Now : null,
+            ReceiverName = "Khách A", ReceiverPhone = "0900000003", ShippingAddress = "TP.HCM",
+            Subtotal = qty * price, DiscountAmount = discount
+        };
+        order.Details.Add(new OrderDetail { BookId = bookId, Quantity = qty, UnitPrice = price });
+        t.Db.Orders.Add(order);
+        t.Db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task RevenueByCategory_CountsOnlyCompletedOrders()
+    {
+        using var t = new TestDatabase();
+        AddOrder(t, OrderStatus.Completed, t.Staff.Id, t.BookA.Id, 2, 100000);
+        AddOrder(t, OrderStatus.Cancelled, t.Staff.Id, t.BookB.Id, 1, 250000);
+
+        var rows = await new ReportService(t.CreateContext()).GetRevenueByCategoryAsync(DateTime.Today, DateTime.Today);
+
+        var row = Assert.Single(rows);
+        Assert.Equal("Văn học", row.CategoryName);
+        Assert.Equal(2, row.Quantity);
+        Assert.Equal(200000, row.Revenue);
+        Assert.Equal(100, row.Percent);
+    }
+
+    [Fact]
+    public async Task StaffPerformance_GroupsByHandler_AndListsUnassigned()
+    {
+        using var t = new TestDatabase();
+        AddOrder(t, OrderStatus.Completed, t.Staff.Id, t.BookA.Id, 2, 100000, discount: 20000);
+        AddOrder(t, OrderStatus.Cancelled, t.Staff.Id, t.BookA.Id, 1, 100000);
+        AddOrder(t, OrderStatus.Completed, null, t.BookB.Id, 1, 250000);
+        AddOrder(t, OrderStatus.Pending, t.Admin.Id, t.BookA.Id, 1, 100000);   // chưa hoàn tất: không tính
+
+        var rows = await new ReportService(t.CreateContext()).GetStaffPerformanceAsync(DateTime.Today, DateTime.Today);
+
+        var staff = rows.Single(r => r.StaffId == t.Staff.Id);
+        Assert.Equal(1, staff.CompletedCount);
+        Assert.Equal(1, staff.CancelledCount);
+        Assert.Equal(180000, staff.BookRevenue);              // tiền sách − giảm giá
+
+        var admin = rows.Single(r => r.StaffId == t.Admin.Id);  // không có đơn nào vẫn hiện 0
+        Assert.Equal(0, admin.CompletedCount);
+        Assert.Equal(0, admin.BookRevenue);
+
+        var unassigned = rows.Single(r => r.StaffId == null);
+        Assert.Equal(1, unassigned.CompletedCount);
+        Assert.Equal(250000, unassigned.BookRevenue);
+
+        var onlyStaff = await new ReportService(t.CreateContext()).GetStaffPerformanceAsync(DateTime.Today, DateTime.Today, t.Staff.Id);
+        Assert.Equal(t.Staff.Id, Assert.Single(onlyStaff).StaffId);
+    }
+}

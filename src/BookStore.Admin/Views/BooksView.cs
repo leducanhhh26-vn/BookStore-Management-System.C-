@@ -182,6 +182,7 @@ public class BookEditForm : DialogBase
         var numbers = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         numbers.Controls.Add(Ui.Label("Năm XB"));
         _year.Width = 80;
+        _year.ThousandsSeparator = false; // năm xuất bản hiển thị "2019", không phải "2.019"
         numbers.Controls.Add(_year);
         numbers.Controls.Add(Ui.Label("  Số trang"));
         _pages.Width = 80;

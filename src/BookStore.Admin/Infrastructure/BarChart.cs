@@ -44,17 +44,20 @@ public class BarChart : Control
             top = 36;
         }
 
-        if (_data.Count == 0)
+        if (_data.Count == 0 || _data.All(d => d.Value <= 0))
         {
-            TextRenderer.DrawText(g, "Chưa có dữ liệu", Font, ClientRectangle, Ui.Muted,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            // Không vẽ trục rỗng (tránh nhãn 0/0/1/1): hiện thông báo rõ ràng
+            using var emptyFont = new Font("Segoe UI", 10F);
+            TextRenderer.DrawText(g, _data.Count == 0 ? "Chưa có dữ liệu" : "Chưa có số liệu trong khoảng thời gian này",
+                emptyFont, ClientRectangle, Ui.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             return;
         }
 
         var plot = new Rectangle(64, top + 18, Width - 80, Height - top - 18 - 34);
         if (plot.Width < 20 || plot.Height < 20) return;
 
-        decimal max = Math.Max(_data.Max(d => d.Value), 1);
+        // Tối thiểu 4 để 4 vạch chia trục luôn là số nguyên khác nhau
+        decimal max = Math.Max(_data.Max(d => d.Value), 4);
         // Làm tròn giá trị lớn nhất cho trục dọc dễ đọc
         decimal magnitude = (decimal)Math.Pow(10, Math.Floor(Math.Log10((double)max)));
         max = Math.Ceiling(max / magnitude) * magnitude;
@@ -152,5 +155,16 @@ public class StatTile : Panel
     public string Value
     {
         set => _value.Text = value;
+    }
+
+    /// <summary>Biến ô thành liên kết: bấm vào bất kỳ đâu trên ô sẽ gọi <paramref name="open"/>.</summary>
+    public void LinkTo(Func<Task> open)
+    {
+        Cursor = Cursors.Hand;
+        foreach (var c in new Control[] { this, _value, _caption })
+        {
+            c.Cursor = Cursors.Hand;
+            c.Click += async (_, _) => await open();
+        }
     }
 }

@@ -216,47 +216,43 @@ public class ReportServiceTests
         t.Db.SaveChanges();
     }
 
+    /// <summary>UC 18.2: chỉ tính đơn Completed; doanh thu sách = Subtotal − DiscountAmount, phí giao tách riêng; ngày không có đơn vẫn = 0.</summary>
     [Fact]
-    public async Task RevenueByCategory_CountsOnlyCompletedOrders()
-    {
-        using var t = new TestDatabase();
-        AddOrder(t, OrderStatus.Completed, t.Staff.Id, t.BookA.Id, 2, 100000);
-        AddOrder(t, OrderStatus.Cancelled, t.Staff.Id, t.BookB.Id, 1, 250000);
-
-        var rows = await new ReportService(t.CreateContext()).GetRevenueByCategoryAsync(DateTime.Today, DateTime.Today);
-
-        var row = Assert.Single(rows);
-        Assert.Equal("Văn học", row.CategoryName);
-        Assert.Equal(2, row.Quantity);
-        Assert.Equal(200000, row.Revenue);
-        Assert.Equal(100, row.Percent);
-    }
-
-    [Fact]
-    public async Task StaffPerformance_GroupsByHandler_AndListsUnassigned()
+    public async Task Revenue_CountsOnlyCompletedOrders_AndSeparatesShippingFee()
     {
         using var t = new TestDatabase();
         AddOrder(t, OrderStatus.Completed, t.Staff.Id, t.BookA.Id, 2, 100000, discount: 20000);
-        AddOrder(t, OrderStatus.Cancelled, t.Staff.Id, t.BookA.Id, 1, 100000);
-        AddOrder(t, OrderStatus.Completed, null, t.BookB.Id, 1, 250000);
-        AddOrder(t, OrderStatus.Pending, t.Admin.Id, t.BookA.Id, 1, 100000);   // chưa hoàn tất: không tính
+        t.Db.Orders.OrderBy(o => o.Id).Last().ShippingFee = 25000;
+        t.Db.SaveChanges();
+        AddOrder(t, OrderStatus.Cancelled, t.Staff.Id, t.BookB.Id, 1, 250000);
+        AddOrder(t, OrderStatus.Pending, null, t.BookA.Id, 1, 100000);
 
-        var rows = await new ReportService(t.CreateContext()).GetStaffPerformanceAsync(DateTime.Today, DateTime.Today);
+        var points = await new ReportService(t.CreateContext())
+            .GetRevenueAsync(DateTime.Today.AddDays(-2), DateTime.Today, RevenueGrouping.Day);
 
-        var staff = rows.Single(r => r.StaffId == t.Staff.Id);
-        Assert.Equal(1, staff.CompletedCount);
-        Assert.Equal(1, staff.CancelledCount);
-        Assert.Equal(180000, staff.BookRevenue);              // tiền sách − giảm giá
+        Assert.Equal(3, points.Count);                          // đủ 3 mốc ngày, kể cả ngày không có đơn
+        var today = points.Last();
+        Assert.Equal(1, today.OrderCount);
+        Assert.Equal(180000, today.BookRevenue);                // 200.000 − 20.000
+        Assert.Equal(25000, today.ShippingFee);
+        Assert.Equal(0, points.First().BookRevenue);
+    }
 
-        var admin = rows.Single(r => r.StaffId == t.Admin.Id);  // không có đơn nào vẫn hiện 0
-        Assert.Equal(0, admin.CompletedCount);
-        Assert.Equal(0, admin.BookRevenue);
+    /// <summary>UC 18.3: sách bán chạy chỉ lấy từ đơn Completed, sắp theo số lượng rồi doanh số.</summary>
+    [Fact]
+    public async Task TopBooks_UsesCompletedOrdersOnly_OrderedByQuantity()
+    {
+        using var t = new TestDatabase();
+        AddOrder(t, OrderStatus.Completed, t.Staff.Id, t.BookA.Id, 3, 100000);
+        AddOrder(t, OrderStatus.Completed, t.Staff.Id, t.BookB.Id, 1, 250000);
+        AddOrder(t, OrderStatus.Cancelled, t.Staff.Id, t.BookB.Id, 5, 250000);  // đơn hủy: không tính
 
-        var unassigned = rows.Single(r => r.StaffId == null);
-        Assert.Equal(1, unassigned.CompletedCount);
-        Assert.Equal(250000, unassigned.BookRevenue);
+        var top = await new ReportService(t.CreateContext()).GetTopBooksAsync(DateTime.Today, DateTime.Today, 20);
 
-        var onlyStaff = await new ReportService(t.CreateContext()).GetStaffPerformanceAsync(DateTime.Today, DateTime.Today, t.Staff.Id);
-        Assert.Equal(t.Staff.Id, Assert.Single(onlyStaff).StaffId);
+        Assert.Equal(2, top.Count);
+        Assert.Equal(t.BookA.Id, top[0].BookId);
+        Assert.Equal(3, top[0].Quantity);
+        Assert.Equal(1, top[1].Quantity);
+        Assert.Equal(250000, top[1].Revenue);
     }
 }

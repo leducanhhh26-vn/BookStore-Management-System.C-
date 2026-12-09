@@ -209,7 +209,7 @@ public class BookService
 
         var related = await Project(VisibleBooks()
             .Where(b => b.CategoryId == book.CategoryId && b.Id != id)
-            .OrderByDescending(b => b.CreatedAt).Take(4));
+            .OrderByDescending(b => b.CreatedAt).Take(5));
 
         var sold = await _db.OrderDetails.Where(d => d.BookId == id && d.Order!.Status != OrderStatus.Cancelled)
             .SumAsync(d => (int?)d.Quantity) ?? 0;

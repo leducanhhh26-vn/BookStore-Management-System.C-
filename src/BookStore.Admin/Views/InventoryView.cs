@@ -31,6 +31,15 @@ public class InventoryView : ViewBase
     private readonly DateTimePicker _logFrom = new() { Format = DateTimePickerFormat.Short, Width = 120, Margin = new Padding(0, 4, 8, 0) };
     private readonly DateTimePicker _logTo = new() { Format = DateTimePickerFormat.Short, Width = 120, Margin = new Padding(0, 4, 8, 0) };
     private readonly DataGridView _logGrid = Ui.Grid();
+    private bool _suppressReload;
+
+    /// <summary>Đặt sẵn bộ lọc "Chỉ sách sắp hết hàng" trước khi MainForm tải dữ liệu (mở từ Dashboard).</summary>
+    public void ShowLowStockOnly()
+    {
+        _suppressReload = true;
+        _lowOnly.Checked = true;
+        _suppressReload = false;
+    }
 
     public InventoryView(ServiceRunner services, AppSession session) : base(services, session)
     {
@@ -54,7 +63,7 @@ public class InventoryView : ViewBase
         toolbar.Controls.Add(Ui.Button("+ Lập phiếu nhập", async (_, _) => await CreateReceiptAsync(), ButtonKind.Primary));
         toolbar.Controls.Add(Ui.Button("⚖ Điều chỉnh tồn (kiểm kê)", async (_, _) => await AdjustAsync()));
         toolbar.Controls.Add(Ui.Button("📜 Lịch sử sách này", async (_, _) => await ShowBookHistoryAsync()));
-        _lowOnly.CheckedChanged += async (_, _) => await Safe(LoadStockAsync);
+        _lowOnly.CheckedChanged += async (_, _) => { if (!_suppressReload) await Safe(LoadStockAsync); };
         _stockKeyword.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await Safe(LoadStockAsync); } };
 
         _stockGrid.Col("BookId", "Mã", 40, "int");

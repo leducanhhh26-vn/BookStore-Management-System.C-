@@ -73,7 +73,8 @@ public static class Ui
             Font = BaseFont,
             Cursor = Cursors.Hand,
             Margin = new Padding(0, 0, 8, 0),
-            UseVisualStyleBackColor = false
+            UseVisualStyleBackColor = false,
+            UseMnemonic = false
         };
         var (back, fore, border) = kind switch
         {
@@ -92,7 +93,7 @@ public static class Ui
     public static Label Label(string text, Font? font = null, Color? color = null) => new()
     {
         Text = text, AutoSize = true, Font = font ?? BaseFont, ForeColor = color ?? Color.FromArgb(35, 39, 47),
-        Margin = new Padding(0, 8, 8, 0)
+        Margin = new Padding(0, 8, 8, 0), UseMnemonic = false
     };
 
     public static TextBox TextBox(string placeholder = "", int width = 220) => new()
@@ -183,7 +184,13 @@ public static class Ui
 
     public static DataGridViewCheckBoxColumn CheckCol(this DataGridView g, string property, string header, int fill = 50)
     {
-        var col = new DataGridViewCheckBoxColumn { DataPropertyName = property, HeaderText = header, FillWeight = fill, Name = property };
+        // Cột ô đánh dấu có độ rộng cố định, không giãn theo lưới (tránh chiếm chỗ của cột chữ)
+        var col = new DataGridViewCheckBoxColumn
+        {
+            DataPropertyName = property, HeaderText = header, FillWeight = fill, Name = property,
+            AutoSizeMode = DataGridViewAutoSizeColumnMode.None, Width = 80, Resizable = DataGridViewTriState.False
+        };
+        col.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
         g.Columns.Add(col);
         return col;
     }

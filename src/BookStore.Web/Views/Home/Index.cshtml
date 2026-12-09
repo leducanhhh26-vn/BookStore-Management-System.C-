@@ -1,48 +1,58 @@
 @model HomeViewModel
 @{
     ViewData["Title"] = "Trang chủ";
-    var icons = new Dictionary<string, string>
+    // Biểu tượng + màu cho từng thể loại
+    var categoryStyles = new Dictionary<string, (string Icon, string Color)>
     {
-        ["Văn học"] = "bi-feather", ["Kinh tế"] = "bi-graph-up-arrow", ["Kỹ năng sống"] = "bi-lightbulb",
-        ["Công nghệ thông tin"] = "bi-code-slash", ["Ngoại ngữ"] = "bi-translate", ["Thiếu nhi"] = "bi-balloon"
+        ["Văn học"] = ("bi-feather", "#8e3446"), ["Kinh tế"] = ("bi-graph-up-arrow", "#16697a"),
+        ["Kỹ năng sống"] = ("bi-lightbulb", "#e8833a"), ["Công nghệ thông tin"] = ("bi-code-slash", "#1b3a57"),
+        ["Ngoại ngữ"] = ("bi-translate", "#1f7fd1"), ["Thiếu nhi"] = ("bi-balloon-heart", "#ef476f"),
+        ["Lịch sử – Văn hóa"] = ("bi-bank", "#8b5a2b"), ["Khoa học"] = ("bi-rocket-takeoff", "#4c2a85")
+    };
+    // Bìa sách minh họa cho banner: lấy từ sách nổi bật / sách mới
+    var showcase = Model.Featured.Concat(Model.Newest).Concat(Model.BestSellers).DistinctBy(b => b.Id).Take(9).ToList();
+    List<BookListItem> Slice(int start) => showcase.Skip(start).Take(3).ToList();
+    var slides = new[]
+    {
+        (Css: "hero-1", Kicker: "Tuần lễ sách hay", Title: "Giảm 10% cho mọi đơn từ 150.000 ₫",
+         Text: "Nhập mã GIAM10 khi thanh toán – giảm tối đa 50.000 ₫.", Button: "Mua ngay", Sort: "Newest", Books: Slice(0)),
+        (Css: "hero-2", Kicker: "Hơn 100 đầu sách", Title: "Tủ sách cho mọi lứa tuổi",
+         Text: "Văn học, kinh tế, kỹ năng, công nghệ, ngoại ngữ, thiếu nhi, lịch sử và khoa học.", Button: "Khám phá ngay", Sort: "Newest", Books: Slice(3)),
+        (Css: "hero-3", Kicker: "Giao hàng toàn quốc", Title: "Miễn phí vận chuyển đơn từ 300.000 ₫",
+         Text: "Thanh toán khi nhận hàng hoặc chuyển khoản – theo dõi đơn hàng mọi lúc.", Button: "Xem sách bán chạy", Sort: "BestSelling", Books: Slice(6)),
     };
 }
 
+@* ---------------- Banner ---------------- *@
 <section class="container mt-4">
-    <div id="heroCarousel" class="carousel slide hero" data-bs-ride="carousel">
+    <div id="heroCarousel" class="carousel slide hero" data-bs-ride="carousel" data-bs-interval="6000">
         <div class="carousel-indicators">
-            <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="0" class="active" aria-label="Slide 1"></button>
-            <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="1" aria-label="Slide 2"></button>
-            <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="2" aria-label="Slide 3"></button>
+            @for (int i = 0; i < slides.Length; i++)
+            {
+                <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="@i" class="@(i == 0 ? "active" : "")" aria-label="Slide @(i + 1)"></button>
+            }
         </div>
         <div class="carousel-inner">
-            <div class="carousel-item active hero-slide hero-1">
-                <div class="hero-text">
-                    <span class="hero-kicker">Tuần lễ sách hay</span>
-                    <h1>Giảm 10% cho mọi đơn từ 150.000 ₫</h1>
-                    <p>Nhập mã <strong>GIAM10</strong> khi thanh toán – giảm tối đa 50.000 ₫.</p>
-                    <a class="btn btn-light btn-lg" asp-controller="Books" asp-action="Index">Mua ngay</a>
+            @for (int i = 0; i < slides.Length; i++)
+            {
+                var s = slides[i];
+                <div class="carousel-item hero-slide @s.Css @(i == 0 ? "active" : "")">
+                    <div class="hero-text">
+                        <span class="hero-kicker">@s.Kicker</span>
+                        <h1>@s.Title</h1>
+                        <p>@s.Text</p>
+                        <a class="btn btn-light btn-lg hero-btn" asp-controller="Books" asp-action="Index" asp-route-sort="@s.Sort">
+                            @s.Button <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                    <div class="hero-books d-none d-lg-block" aria-hidden="true">
+                        @for (int k = 0; k < s.Books.Count; k++)
+                        {
+                            <img class="hero-book hero-book-@k" src="@Url.Action("Cover", "Books", new { id = s.Books[k].Id })" alt="" />
+                        }
+                    </div>
                 </div>
-                <i class="bi bi-book hero-icon"></i>
-            </div>
-            <div class="carousel-item hero-slide hero-2">
-                <div class="hero-text">
-                    <span class="hero-kicker">Dành cho lập trình viên</span>
-                    <h1>Tủ sách Công nghệ thông tin</h1>
-                    <p>Clean Code, Design Patterns, Refactoring… những cuốn sách nên có trên bàn làm việc.</p>
-                    <a class="btn btn-light btn-lg" asp-controller="Books" asp-action="Index" asp-route-q="Clean Code">Khám phá</a>
-                </div>
-                <i class="bi bi-code-square hero-icon"></i>
-            </div>
-            <div class="carousel-item hero-slide hero-3">
-                <div class="hero-text">
-                    <span class="hero-kicker">Giao hàng toàn quốc</span>
-                    <h1>Miễn phí vận chuyển đơn từ 300.000 ₫</h1>
-                    <p>Thanh toán khi nhận hàng hoặc chuyển khoản – theo dõi đơn hàng mọi lúc.</p>
-                    <a class="btn btn-light btn-lg" asp-controller="Books" asp-action="Index" asp-route-sort="BestSelling">Xem sách bán chạy</a>
-                </div>
-                <i class="bi bi-truck hero-icon"></i>
-            </div>
+            }
         </div>
         <button class="carousel-control-prev" type="button" data-bs-target="#heroCarousel" data-bs-slide="prev" aria-label="Trước">
             <span class="carousel-control-prev-icon"></span>
@@ -53,18 +63,30 @@
     </div>
 </section>
 
+@* ---------------- Cam kết ---------------- *@
+<section class="container mt-3">
+    <div class="perks">
+        <div class="perk"><i class="bi bi-truck"></i><div><strong>Miễn phí giao hàng</strong><span>Đơn từ 300.000 ₫</span></div></div>
+        <div class="perk"><i class="bi bi-cash-coin"></i><div><strong>Thanh toán linh hoạt</strong><span>COD hoặc chuyển khoản</span></div></div>
+        <div class="perk"><i class="bi bi-arrow-repeat"></i><div><strong>Đổi trả 7 ngày</strong><span>Nếu lỗi in ấn</span></div></div>
+        <div class="perk"><i class="bi bi-patch-check"></i><div><strong>Sách chính hãng</strong><span>Từ các nhà xuất bản uy tín</span></div></div>
+    </div>
+</section>
+
+@* ---------------- Danh mục ---------------- *@
 <section class="container mt-5">
-    <h2 class="section-title">Danh mục sách</h2>
-    <div class="row g-3">
+    <div class="section-head">
+        <h2 class="section-title"><i class="bi bi-grid-3x3-gap"></i> Danh mục sách</h2>
+    </div>
+    <div class="category-grid">
         @foreach (var c in Model.Categories)
         {
-            <div class="col-6 col-md-4 col-lg-2">
-                <a class="category-tile" asp-controller="Books" asp-action="Index" asp-route-categoryId="@c.Id">
-                    <i class="bi @(icons.GetValueOrDefault(c.Name, "bi-bookmark"))"></i>
-                    <span class="name">@c.Name</span>
-                    <span class="count">@c.BookCount đầu sách</span>
-                </a>
-            </div>
+            var (icon, color) = categoryStyles.GetValueOrDefault(c.Name, ("bi-bookmark", "#1f4e79"));
+            <a class="category-tile" style="--cat: @color" asp-controller="Books" asp-action="Index" asp-route-categoryId="@c.Id">
+                <span class="cat-icon"><i class="bi @icon"></i></span>
+                <span class="name">@c.Name</span>
+                <span class="count">@c.BookCount đầu sách</span>
+            </a>
         }
     </div>
 </section>
@@ -72,24 +94,45 @@
 @{
     var sections = new[]
     {
-        ("Sách nổi bật", "bi-stars", Model.Featured, "Newest"),
-        ("Sách bán chạy", "bi-fire", Model.BestSellers, "BestSelling"),
-        ("Sách mới", "bi-clock-history", Model.Newest, "Newest")
+        ("Sách nổi bật", "bi-stars", "Những cuốn sách được nhà sách đề xuất", Model.Featured, "Newest"),
+        ("Sách bán chạy", "bi-fire", "Được độc giả mua nhiều nhất", Model.BestSellers, "BestSelling"),
+        ("Sách mới", "bi-clock-history", "Vừa lên kệ tại BookStore", Model.Newest, "Newest")
     };
 }
-@foreach (var (title, icon, books, sort) in sections)
+@for (int si = 0; si < sections.Length; si++)
 {
+    var (title, icon, subtitle, books, sort) = sections[si];
     if (books.Count == 0) continue;
     <section class="container mt-5">
-        <div class="d-flex justify-content-between align-items-end mb-3">
-            <h2 class="section-title mb-0"><i class="bi @icon"></i> @title</h2>
-            <a class="small fw-semibold" asp-controller="Books" asp-action="Index" asp-route-sort="@sort">Xem tất cả <i class="bi bi-arrow-right"></i></a>
+        <div class="section-head">
+            <div>
+                <h2 class="section-title"><i class="bi @icon"></i> @title</h2>
+                <div class="section-sub">@subtitle</div>
+            </div>
+            <a class="see-all" asp-controller="Books" asp-action="Index" asp-route-sort="@sort">Xem tất cả <i class="bi bi-arrow-right"></i></a>
         </div>
-        <div class="row g-3">
+        <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 row-cols-xl-6 g-3">
             @foreach (var b in books)
             {
-                <div class="col-6 col-md-4 col-lg-3"><partial name="_BookCard" model="b" /></div>
+                <div class="col"><partial name="_BookCard" model="b" /></div>
             }
         </div>
     </section>
+
+    @if (si == 0)
+    {
+        @* Dải mã giảm giá giữa các khối sách *@
+        <section class="container mt-5">
+            <div class="coupon-strip">
+                <div class="coupon-copy">
+                    <span class="hero-kicker">Ưu đãi đang áp dụng</span>
+                    <h3>Săn mã giảm giá – mua sách tiết kiệm hơn</h3>
+                </div>
+                <div class="coupon-list">
+                    <div class="coupon"><strong>GIAM10</strong><span>Giảm 10%, tối đa 50.000 ₫ cho đơn từ 150.000 ₫</span></div>
+                    <div class="coupon"><strong>SACH30K</strong><span>Giảm 30.000 ₫ cho đơn từ 200.000 ₫</span></div>
+                </div>
+            </div>
+        </section>
+    }
 }

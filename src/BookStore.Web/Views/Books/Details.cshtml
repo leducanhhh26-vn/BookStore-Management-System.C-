@@ -181,10 +181,10 @@
     {
         <section class="mt-5">
             <h2 class="section-title">Cùng thể loại</h2>
-            <div class="row g-3">
+            <div class="row row-cols-2 row-cols-md-4 row-cols-xl-5 g-3">
                 @foreach (var rb in b.RelatedBooks)
                 {
-                    <div class="col-6 col-md-3"><partial name="_BookCard" model="rb" /></div>
+                    <div class="col"><partial name="_BookCard" model="rb" /></div>
                 }
             </div>
         </section>

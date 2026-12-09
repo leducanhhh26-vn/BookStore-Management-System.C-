@@ -21,9 +21,9 @@ public class HomeController : Controller
         var vm = new HomeViewModel
         {
             Categories = await _categories.GetAllAsync(includeHidden: false),
-            Featured = await _books.GetFeaturedAsync(8),
-            BestSellers = await _books.GetBestSellersAsync(8),
-            Newest = await _books.GetNewestAsync(8)
+            Featured = await _books.GetFeaturedAsync(12),
+            BestSellers = await _books.GetBestSellersAsync(12),
+            Newest = await _books.GetNewestAsync(12)
         };
         return View(vm);
     }

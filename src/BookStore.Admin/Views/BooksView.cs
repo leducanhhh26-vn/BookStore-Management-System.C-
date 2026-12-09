@@ -37,7 +37,7 @@ public class BooksView : ViewBase
         _grid.Col("Authors", "Tác giả", 140);
         _grid.Col("CategoryName", "Thể loại", 100);
         _grid.Col("PublisherName", "NXB", 110);
-        _grid.Col("Isbn", "ISBN", 100);
+        _grid.Col("Isbn", "ISBN", 125);
         _grid.Col("Price", "Giá bán", 80, "money");
         _grid.Col("Stock", "Tồn", 50, "int");
         _grid.Col("SoldQuantity", "Đã bán", 55, "int");

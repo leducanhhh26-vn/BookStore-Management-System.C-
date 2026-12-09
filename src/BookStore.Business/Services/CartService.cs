@@ -137,7 +137,8 @@ public class CartService
     {
         foreach (var (bookId, qty) in guestItems)
         {
-            var stock = await _db.Books.Where(b => b.Id == bookId && !b.IsHidden).Select(b => (int?)b.Stock).FirstOrDefaultAsync();
+            var stock = await _db.Books.Where(b => b.Id == bookId && !b.IsHidden && !b.Category!.IsHidden)
+                .Select(b => (int?)b.Stock).FirstOrDefaultAsync();
             if (stock is null or 0) continue;
             var item = await _db.CartItems.FindAsync(userId, bookId);
             int merged = Math.Min((item?.Quantity ?? 0) + qty, Math.Min(stock.Value, MaxQuantityPerBook));

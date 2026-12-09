@@ -15,10 +15,6 @@ public record StatusCount(OrderStatus Status, int Count)
     public string StatusText => Status.ToVietnamese();
 }
 public record CategoryStockItem(string CategoryName, int BookCount, int TotalStock, decimal StockValue, int LowStockCount);
-/// <summary>Số lượng bán và doanh thu sách của một thể loại (UC9.3).</summary>
-public record CategoryRevenueItem(string CategoryName, int Quantity, decimal Revenue, decimal Percent);
-/// <summary>Kết quả xử lý đơn của một nhân viên (UC9.4). StaffId = null là nhóm đơn chưa phân công.</summary>
-public record StaffPerformanceItem(int? StaffId, string StaffName, int CompletedCount, int CancelledCount, decimal BookRevenue);
 
 public class DashboardDto
 {
@@ -135,67 +131,7 @@ public class ReportService
             .Select(s => new StatusCount(s, statuses.Count(x => x == s))).ToList();
     }
 
-    /// <summary>
-    /// Doanh thu theo thể loại (UC9.3): đơn hoàn tất theo ngày hoàn tất.
-    /// Doanh thu tính theo giá chốt trong chi tiết đơn (tiền sách, chưa trừ mã giảm giá của cả đơn).
-    /// </summary>
-    public async Task<List<CategoryRevenueItem>> GetRevenueByCategoryAsync(DateTime from, DateTime to)
-    {
-        var end = to.Date.AddDays(1);
-        var rows = await _db.OrderDetails.AsNoTracking()
-            .Where(d => d.Order!.Status == OrderStatus.Completed && d.Order.CompletedAt >= from.Date && d.Order.CompletedAt < end)
-            .Select(d => new { Category = d.Book!.Category!.Name, d.Quantity, d.UnitPrice })
-            .ToListAsync();
-        var total = rows.Sum(r => r.Quantity * r.UnitPrice);
-        return rows.GroupBy(r => r.Category)
-            .Select(g =>
-            {
-                var revenue = g.Sum(x => x.Quantity * x.UnitPrice);
-                return new CategoryRevenueItem(g.Key, g.Sum(x => x.Quantity), revenue,
-                    total == 0 ? 0 : Math.Round(revenue * 100 / total, 1));
-            })
-            .OrderByDescending(x => x.Revenue).ToList();
-    }
-
-    /// <summary>
-    /// Thống kê theo nhân viên xử lý (UC9.4): đơn hoàn tất (theo ngày hoàn tất) và đơn hủy (theo ngày đặt)
-    /// gắn với HandledById. Đơn chưa có nhân viên xử lý được gom vào nhóm "Chưa phân công".
-    /// </summary>
-    public async Task<List<StaffPerformanceItem>> GetStaffPerformanceAsync(DateTime from, DateTime to, int? staffId = null)
-    {
-        var start = from.Date;
-        var end = to.Date.AddDays(1);
-        var orders = await _db.Orders.AsNoTracking()
-            .Where(o => (o.Status == OrderStatus.Completed && o.CompletedAt >= start && o.CompletedAt < end)
-                     || (o.Status == OrderStatus.Cancelled && o.OrderDate >= start && o.OrderDate < end))
-            .Where(o => staffId == null || o.HandledById == staffId)
-            .Select(o => new { o.HandledById, o.Status, Revenue = o.Subtotal - o.DiscountAmount })
-            .ToListAsync();
-
-        // Liệt kê đủ nhân viên nội bộ để người chưa xử lý đơn nào vẫn hiện 0 đơn / 0 đ
-        var staff = await _db.Users.AsNoTracking()
-            .Where(u => u.Role != UserRole.Customer && (staffId == null || u.Id == staffId))
-            .OrderBy(u => u.FullName)
-            .Select(u => new { u.Id, u.FullName }).ToListAsync();
-
-        var result = staff.Select(s =>
-        {
-            var mine = orders.Where(o => o.HandledById == s.Id).ToList();
-            return new StaffPerformanceItem(s.Id, s.FullName,
-                mine.Count(o => o.Status == OrderStatus.Completed),
-                mine.Count(o => o.Status == OrderStatus.Cancelled),
-                mine.Where(o => o.Status == OrderStatus.Completed).Sum(o => o.Revenue));
-        }).ToList();
-
-        var unassigned = orders.Where(o => o.HandledById == null).ToList();
-        if (staffId == null && unassigned.Count > 0)
-            result.Add(new StaffPerformanceItem(null, "(Chưa phân công)",
-                unassigned.Count(o => o.Status == OrderStatus.Completed),
-                unassigned.Count(o => o.Status == OrderStatus.Cancelled),
-                unassigned.Where(o => o.Status == OrderStatus.Completed).Sum(o => o.Revenue)));
-        return result;
-    }
-
+    /// <summary>Tồn kho theo thể loại tại thời điểm truy vấn (không lọc theo khoảng ngày). Giá trị tồn tính theo giá bán.</summary>
     public async Task<List<CategoryStockItem>> GetStockByCategoryAsync()
     {
         var rows = await _db.Books.AsNoTracking().Where(b => !b.IsHidden)

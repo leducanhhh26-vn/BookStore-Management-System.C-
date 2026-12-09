@@ -24,17 +24,11 @@ public class ReportsView : ViewBase
     private readonly BarChart _statusChart = new() { Dock = DockStyle.Top, Height = 260, ChartTitle = "Số đơn theo trạng thái (theo ngày đặt)", BarColor = Ui.Accent };
     private readonly DataGridView _statusGrid = Ui.Grid();
     private readonly DataGridView _stockGrid = Ui.Grid();
-    private readonly BarChart _categoryChart = new() { Dock = DockStyle.Top, Height = 260, ChartTitle = "Doanh thu sách theo thể loại (đơn hoàn tất)" };
-    private readonly DataGridView _categoryGrid = Ui.Grid();
-    private readonly ComboBox _staffFilter = Ui.Combo(220);
-    private readonly DataGridView _staffGrid = Ui.Grid();
 
     private List<RevenuePoint> _revenue = new();
     private List<TopBookItem> _top = new();
     private List<StatusCount> _status = new();
     private List<CategoryStockItem> _stock = new();
-    private List<CategoryRevenueItem> _byCategory = new();
-    private List<StaffPerformanceItem> _byStaff = new();
 
     public ReportsView(ServiceRunner services, AppSession session) : base(services, session)
     {
@@ -90,29 +84,7 @@ public class ReportsView : ViewBase
         var stockPage = new TabPage("📦 Tồn kho") { BackColor = Ui.Surface, Padding = new Padding(10) };
         stockPage.Controls.Add(_stockGrid);
 
-        // Doanh thu theo thể loại (UC9.3)
-        _categoryGrid.Col("CategoryName", "Thể loại", 180);
-        _categoryGrid.Col("Quantity", "Số lượng bán", 90, "int");
-        _categoryGrid.Col("Revenue", "Doanh thu", 120, "money");
-        _categoryGrid.Col("Percent", "Tỷ trọng (%)", 80);
-        var categoryPage = new TabPage("📚 Theo thể loại") { BackColor = Ui.Surface, Padding = new Padding(10) };
-        categoryPage.Controls.Add(_categoryGrid);
-        categoryPage.Controls.Add(_categoryChart);
-
-        // Theo nhân viên xử lý (UC9.4)
-        _staffGrid.Col("StaffName", "Nhân viên xử lý", 200);
-        _staffGrid.Col("CompletedCount", "Đơn hoàn tất", 90, "int");
-        _staffGrid.Col("CancelledCount", "Đơn đã hủy", 90, "int");
-        _staffGrid.Col("BookRevenue", "Doanh thu sách", 120, "money");
-        _staffFilter.SelectedIndexChanged += (_, _) => BindStaff();
-        var staffBar = Ui.Toolbar();
-        staffBar.Controls.Add(Ui.Label("Nhân viên"));
-        staffBar.Controls.Add(_staffFilter);
-        var staffPage = new TabPage("👤 Theo nhân viên") { BackColor = Ui.Surface, Padding = new Padding(10) };
-        staffPage.Controls.Add(_staffGrid);
-        staffPage.Controls.Add(staffBar);
-
-        _tabs.TabPages.AddRange(new[] { revenuePage, topPage, categoryPage, staffPage, statusPage, stockPage });
+        _tabs.TabPages.AddRange(new[] { revenuePage, topPage, statusPage, stockPage });
         Controls.Add(_tabs);
         Controls.Add(toolbar);
     }
@@ -142,19 +114,6 @@ public class ReportsView : ViewBase
         _top = await Run<ReportService, List<TopBookItem>>(s => s.GetTopBooksAsync(from, to, 20));
         _status = await Run<ReportService, List<StatusCount>>(s => s.GetOrderStatusStatsAsync(from, to));
         _stock = await Run<ReportService, List<CategoryStockItem>>(s => s.GetStockByCategoryAsync());
-        _byCategory = await Run<ReportService, List<CategoryRevenueItem>>(s => s.GetRevenueByCategoryAsync(from, to));
-        _byStaff = await Run<ReportService, List<StaffPerformanceItem>>(s => s.GetStaffPerformanceAsync(from, to, null));
-
-        _categoryChart.ValueFormatter = Ui.Money;
-        _categoryChart.SetData(_byCategory.Select(c => (c.CategoryName, c.Revenue)));
-        _categoryGrid.Bind(_byCategory);
-
-        var selected = _staffFilter.SelectedItem as string;
-        _staffFilter.Items.Clear();
-        _staffFilter.Items.Add("Tất cả nhân viên");
-        foreach (var s in _byStaff) _staffFilter.Items.Add(s.StaffName);
-        _staffFilter.SelectedIndex = Math.Max(0, selected == null ? 0 : _staffFilter.Items.IndexOf(selected));
-        BindStaff();
 
         _revenueChart.ValueFormatter = Ui.Money;
         _revenueChart.SetData(_revenue.Select(r => (r.Label, r.BookRevenue)));
@@ -167,15 +126,7 @@ public class ReportsView : ViewBase
         _stockGrid.Bind(_stock);
     }
 
-    /// <summary>Lọc bảng nhân viên theo lựa chọn trong combo (mục 0 = tất cả).</summary>
-    private void BindStaff()
-    {
-        var rows = _staffFilter.SelectedIndex <= 0
-            ? _byStaff
-            : _byStaff.Where(s => s.StaffName == (string)_staffFilter.SelectedItem!).ToList();
-        _staffGrid.Bind(rows);
-    }
-
+    /// <summary>Xuất 4 sheet: Doanh thu, Sách bán chạy, Đơn hàng, Tồn kho từ dữ liệu đang hiển thị.</summary>
     private void ExportExcel()
     {
         if (_revenue.Count == 0 && _stock.Count == 0)
@@ -224,31 +175,6 @@ public class ReportsView : ViewBase
                 ws.Cell(row, 2).Value = _top[i].Title;
                 ws.Cell(row, 3).Value = _top[i].Quantity;
                 ws.Cell(row, 4).Value = _top[i].Revenue;
-            }
-            ws.Range(5, 4, Math.Max(5, row), 4).Style.NumberFormat.Format = "#,##0";
-            ws.Columns().AdjustToContents();
-
-            ws = Sheet(wb, "Theo thể loại", "DOANH THU THEO THỂ LOẠI", period, new[] { "Thể loại", "Số lượng bán", "Doanh thu", "Tỷ trọng (%)" });
-            row = 5;
-            foreach (var c in _byCategory)
-            {
-                ws.Cell(row, 1).Value = c.CategoryName;
-                ws.Cell(row, 2).Value = c.Quantity;
-                ws.Cell(row, 3).Value = c.Revenue;
-                ws.Cell(row++, 4).Value = c.Percent;
-            }
-            ws.Range(5, 3, Math.Max(5, row), 3).Style.NumberFormat.Format = "#,##0";
-            ws.Columns().AdjustToContents();
-
-            ws = Sheet(wb, "Theo nhân viên", "KẾT QUẢ XỬ LÝ ĐƠN THEO NHÂN VIÊN", period,
-                new[] { "Nhân viên", "Đơn hoàn tất", "Đơn đã hủy", "Doanh thu sách" });
-            row = 5;
-            foreach (var s in _byStaff)
-            {
-                ws.Cell(row, 1).Value = s.StaffName;
-                ws.Cell(row, 2).Value = s.CompletedCount;
-                ws.Cell(row, 3).Value = s.CancelledCount;
-                ws.Cell(row++, 4).Value = s.BookRevenue;
             }
             ws.Range(5, 4, Math.Max(5, row), 4).Style.NumberFormat.Format = "#,##0";
             ws.Columns().AdjustToContents();

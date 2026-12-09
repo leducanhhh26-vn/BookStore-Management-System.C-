@@ -50,7 +50,7 @@ public class MainForm : Form
         sidebar.Controls.Add(new Label
         {
             Text = "📚 BookStore", ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 16F),
-            Width = 230, Height = 64, TextAlign = ContentAlignment.MiddleCenter
+            Width = 230, Height = 64, TextAlign = ContentAlignment.MiddleCenter, Margin = new Padding(0)
         });
 
         AddSection(sidebar, "TỔNG QUAN");
@@ -95,7 +95,7 @@ public class MainForm : Form
         _newOrderBanner.Click += (_, _) =>
         {
             _newOrderBanner.Visible = false;
-            _ = ShowView<OrdersView>();
+            _ = ShowView<OrdersView>(v => v.FilterStatus(OrderStatus.Pending));
         };
         header.Controls.Add(_newOrderBanner);
         header.Controls.Add(userPanel);
@@ -125,7 +125,8 @@ public class MainForm : Form
         sidebar.Controls.Add(new Label
         {
             Text = text, ForeColor = Color.FromArgb(130, 150, 170), Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-            Width = 230, Height = 30, Padding = new Padding(22, 12, 0, 0)
+            Width = 230, Height = 30, Padding = new Padding(22, 12, 0, 0),
+            Margin = new Padding(0) // rộng đúng bằng menu, không sinh thanh cuộn ngang
         });
 
     private Button AddNav<TView>(FlowLayoutPanel sidebar, string text) where TView : ViewBase
@@ -134,7 +135,8 @@ public class MainForm : Form
         {
             Text = text, Width = 230, Height = 42, FlatStyle = FlatStyle.Flat, ForeColor = Color.FromArgb(220, 228, 236),
             BackColor = Ui.PrimaryDark, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(18, 0, 0, 0),
-            Font = new Font("Segoe UI", 10.5F), Cursor = Cursors.Hand, Margin = new Padding(0)
+            Font = new Font("Segoe UI", 10.5F), Cursor = Cursors.Hand, Margin = new Padding(0),
+            UseMnemonic = false // hiển thị đúng ký tự "&" (vd: "Tài khoản & phân quyền")
         };
         b.FlatAppearance.BorderSize = 0;
         b.FlatAppearance.MouseOverBackColor = Color.FromArgb(36, 60, 84);
@@ -144,8 +146,11 @@ public class MainForm : Form
         return b;
     }
 
-    /// <summary>Tạo màn hình mới qua DI rồi hiển thị trong vùng nội dung.</summary>
-    public async Task ShowView<TView>() where TView : ViewBase
+    /// <summary>
+    /// Tạo màn hình mới qua DI rồi hiển thị trong vùng nội dung.
+    /// <paramref name="configure"/> (tùy chọn) cho phép đặt sẵn bộ lọc trước khi tải dữ liệu, ví dụ mở Đơn hàng lọc "Chờ xác nhận".
+    /// </summary>
+    public async Task ShowView<TView>(Action<TView>? configure = null) where TView : ViewBase
     {
         foreach (var (type, button) in _navButtons)
             button.BackColor = type == typeof(TView) ? Ui.Primary : Ui.PrimaryDark;
@@ -153,7 +158,9 @@ public class MainForm : Form
         _content.SuspendLayout();
         _current?.Dispose();
         _content.Controls.Clear();
-        _current = _provider.GetRequiredService<TView>();
+        var view = _provider.GetRequiredService<TView>();
+        configure?.Invoke(view);
+        _current = view;
         _title.Text = _current.Title;
         _content.Controls.Add(_current);
         _content.ResumeLayout();

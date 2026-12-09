@@ -76,7 +76,7 @@ Sửa chuỗi kết nối `ConnectionStrings:BookStore` ở **cả hai** file (p
 
 Xem CSDL: mở **SQL Server Management Studio**, kết nối `(localdb)\MSSQLLocalDB`, mở database `BookStoreDb`. Có thể tạo **Database Diagram** để chụp hình cho báo cáo.
 
-Muốn làm lại dữ liệu mẫu từ đầu: xóa database `BookStoreDb` trong SSMS rồi chạy lại ứng dụng.
+Muốn làm lại dữ liệu mẫu từ đầu: chạy file `TaoLaiDuLieuMau.bat` (hoặc xóa database `BookStoreDb` trong SSMS) rồi chạy lại ứng dụng. Đơn hàng mẫu được sinh trong 30 ngày trước thời điểm tạo dữ liệu, nên nên tạo lại vào hôm trước buổi demo để Dashboard có số liệu mới.
 
 ## 4. Kịch bản demo liên kết Web – Desktop – SQL Server
 
@@ -98,7 +98,7 @@ Demo thêm:
 ```bash
 dotnet test
 ```
-32 test gồm: đặt hàng trừ kho và ghi sổ kho, **không bán vượt tồn khi hai khách đặt cùng lúc**, rollback khi một dòng hết hàng, mã giảm giá (trần giảm, hết lượt, hết hạn), luồng trạng thái đơn, hủy đơn hoàn kho đúng một lần, quyền khách/nhân viên/admin, đăng nhập (sai mật khẩu, bị khóa, sai kênh), đăng ký trùng email/SĐT, phiếu nhập, điều chỉnh kho, ISBN, thống kê doanh thu theo thể loại và theo nhân viên xử lý, và kiểm tra dữ liệu mẫu có tồn kho khớp với sổ kho.
+32 test gồm: đặt hàng trừ kho và ghi sổ kho, **không bán vượt tồn khi hai khách đặt cùng lúc**, rollback khi một dòng hết hàng, mã giảm giá (trần giảm, hết lượt, hết hạn), luồng trạng thái đơn, hủy đơn hoàn kho đúng một lần, quyền khách/nhân viên/admin, đăng nhập (sai mật khẩu, bị khóa, sai kênh), đăng ký trùng email/SĐT, phiếu nhập, điều chỉnh kho, ISBN, thống kê doanh thu (chỉ đơn hoàn tất, tách phí vận chuyển) và sách bán chạy, và kiểm tra dữ liệu mẫu có tồn kho khớp với sổ kho.
 
 ## 6. Quy tắc nghiệp vụ chính
 

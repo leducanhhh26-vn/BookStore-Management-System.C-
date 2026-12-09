@@ -138,9 +138,11 @@ public class AccountController : Controller
         this.Toast(result);
         if (result.Success)
         {
-            // Cập nhật tên hiển thị trên thanh menu
+            // Cập nhật tên hiển thị trên thanh menu, giữ nguyên lựa chọn "Ghi nhớ đăng nhập" của phiên hiện tại
             var profile = (await _customers.GetProfileAsync(userId))!;
-            await SignInAsync(new UserSession(userId, profile.Username, profile.FullName, Domain.UserRole.Customer), true);
+            var auth = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            await SignInAsync(new UserSession(userId, profile.Username, profile.FullName, Domain.UserRole.Customer),
+                auth.Properties?.IsPersistent ?? false);
         }
         return RedirectToAction(nameof(Profile));
     }

@@ -6,8 +6,8 @@ using BookStore.Domain;
 namespace BookStore.Admin.Views;
 
 /// <summary>
-/// Quản lý đơn hàng từ website: lọc theo trạng thái/ngày, xem chi tiết, xác nhận, giao hàng, hoàn tất, hủy.
-/// Danh sách tự làm mới mỗi 15 giây để thấy ngay đơn khách vừa đặt.
+/// Quản lý đơn hàng từ website (UC 9.1): lọc theo từ khóa, trạng thái, khoảng ngày; mở OrderDetailForm để xử lý.
+/// Đơn mới do MainForm kiểm tra định kỳ 15 giây: khi có đơn mới MainForm hiện thông báo và tải lại danh sách này.
 /// </summary>
 public class OrdersView : ViewBase
 {
@@ -19,14 +19,14 @@ public class OrdersView : ViewBase
     private readonly TextBox _keyword = Ui.TextBox("Mã đơn, tên, SĐT...", 200);
     private readonly DataGridView _grid = Ui.Grid();
     private readonly Label _summary = Ui.Label("", Ui.SmallFont, Ui.Muted);
-    private readonly System.Windows.Forms.Timer _refresh = new() { Interval = 15000 };
+    private bool _suppressReload;
 
     public OrdersView(ServiceRunner services, AppSession session) : base(services, session)
     {
         _status.Items.Add("Tất cả trạng thái");
         foreach (var s in Enum.GetValues<OrderStatus>()) _status.Items.Add(s.ToVietnamese());
-        _status.SelectedIndex = 1; // mặc định: Chờ xác nhận
-        _status.SelectedIndexChanged += async (_, _) => await Safe(LoadDataAsync);
+        _status.SelectedIndex = 0; // mặc định: tất cả trạng thái
+        _status.SelectedIndexChanged += async (_, _) => { if (!_suppressReload) await Safe(LoadDataAsync); };
 
         var toolbar = Ui.Toolbar();
         toolbar.Controls.Add(_status);
@@ -37,7 +37,6 @@ public class OrdersView : ViewBase
         toolbar.Controls.Add(_keyword);
         toolbar.Controls.Add(Ui.Button("🔍 Tìm", async (_, _) => await Safe(LoadDataAsync)));
         toolbar.Controls.Add(Ui.Button("📄 Xem / Xử lý", async (_, _) => await OpenSelectedAsync(), ButtonKind.Primary));
-        toolbar.Controls.Add(Ui.Button("✔ Xác nhận nhanh", async (_, _) => await QuickConfirmAsync(), ButtonKind.Success));
         toolbar.Controls.Add(Ui.Button("↻ Làm mới", async (_, _) => await Safe(LoadDataAsync)));
         _keyword.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await Safe(LoadDataAsync); } };
 
@@ -70,13 +69,6 @@ public class OrdersView : ViewBase
         Controls.Add(_grid);
         Controls.Add(_summary);
         Controls.Add(toolbar);
-
-        _refresh.Tick += async (_, _) =>
-        {
-            try { await LoadDataAsync(); } catch { /* lỗi tạm thời, thử lại lần sau */ }
-        };
-        _refresh.Start();
-        Disposed += (_, _) => _refresh.Dispose();
     }
 
     public static Color StatusColor(OrderStatus s) => s switch
@@ -89,6 +81,14 @@ public class OrdersView : ViewBase
         _ => Color.Black
     };
 
+    /// <summary>Đặt sẵn bộ lọc trạng thái (null = tất cả) trước khi MainForm tải dữ liệu.</summary>
+    public void FilterStatus(OrderStatus? status)
+    {
+        _suppressReload = true;
+        _status.SelectedIndex = status == null ? 0 : (int)status.Value;
+        _suppressReload = false;
+    }
+
     public override async Task LoadDataAsync()
     {
         var query = new OrderQuery
@@ -100,7 +100,7 @@ public class OrdersView : ViewBase
         };
         var orders = await Run<OrderService, List<OrderListItem>>(s => s.SearchAsync(query));
         _grid.Bind(orders, o => o.Id);
-        _summary.Text = $"{orders.Count} đơn hàng · Tổng giá trị {Ui.Money(orders.Where(o => o.Status != OrderStatus.Cancelled).Sum(o => o.Total))} · Tự làm mới mỗi 15 giây";
+        _summary.Text = $"{orders.Count} đơn hàng · Tổng giá trị {Ui.Money(orders.Where(o => o.Status != OrderStatus.Cancelled).Sum(o => o.Total))} · Nháy đúp để xem / xử lý đơn";
     }
 
     private async Task OpenSelectedAsync()
@@ -112,16 +112,6 @@ public class OrdersView : ViewBase
         });
     }
 
-    private async Task QuickConfirmAsync()
-    {
-        if (_grid.Selected<OrderListItem>() is not { } o) { Ui.Info("Vui lòng chọn một đơn hàng."); return; }
-        if (o.Status != OrderStatus.Pending) { Ui.Info("Chỉ xác nhận nhanh được đơn đang chờ xác nhận."); return; }
-        if (!Ui.Confirm($"Xác nhận đơn #{o.Id} của {o.CustomerName} ({Ui.Money(o.Total)})?")) return;
-        await Safe(async () =>
-        {
-            if (Ui.Show(await Run<OrderService, Result>(s => s.ChangeStatusAsync(Actor, o.Id, OrderStatus.Confirmed)))) await LoadDataAsync();
-        });
-    }
 }
 
 /// <summary>Chi tiết đơn hàng và các nút xử lý theo đúng luồng trạng thái.</summary>

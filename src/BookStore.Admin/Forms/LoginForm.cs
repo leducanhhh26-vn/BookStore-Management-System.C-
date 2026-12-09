@@ -27,18 +27,39 @@ public class LoginForm : Form
         BackColor = Ui.Surface;
         AutoScaleMode = AutoScaleMode.Font;
 
-        // Bên trái: khối giới thiệu
-        var brand = new Panel { Dock = DockStyle.Left, Width = 360, BackColor = Ui.Primary, Padding = new Padding(36) };
+        // Bên trái: khối giới thiệu với nền chuyển sắc và vòng tròn trang trí (tự vẽ)
+        var brand = new Panel { Dock = DockStyle.Left, Width = 360, BackColor = Ui.PrimaryDark, Padding = new Padding(36, 40, 30, 30) };
+        brand.Paint += (_, e) =>
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (var bg = new System.Drawing.Drawing2D.LinearGradientBrush(brand.ClientRectangle,
+                       Ui.PrimaryDark, Ui.Primary, 60f))
+                g.FillRectangle(bg, brand.ClientRectangle);
+            using (var glow = new SolidBrush(Color.FromArgb(70, Ui.Accent))) g.FillEllipse(glow, brand.Width - 150, brand.Height - 170, 260, 260);
+            using (var ring = new Pen(Color.FromArgb(50, Color.White), 2f)) g.DrawEllipse(ring, -60, -60, 180, 180);
+            using (var dot = new SolidBrush(Color.FromArgb(40, Color.White)))
+                for (int x = 24; x < brand.Width; x += 22)
+                    for (int y = brand.Height - 120; y < brand.Height; y += 22)
+                        g.FillEllipse(dot, x, y, 3, 3);
+        };
         brand.Controls.Add(new Label
         {
-            Text = "Hệ thống quản lý nhà sách\n\n• Quản lý sách, danh mục, tác giả, NXB\n• Xử lý đơn hàng từ website\n• Nhập kho, kiểm kê, cảnh báo hết hàng\n• Thống kê doanh thu\n\nDữ liệu dùng chung với website bán sách.",
-            Dock = DockStyle.Fill, ForeColor = Color.FromArgb(220, 230, 240), Font = new Font("Segoe UI", 10.5F)
+            Text = "Hệ thống quản lý nhà sách\n\n✓  Quản lý sách, danh mục, tác giả, NXB\n✓  Xử lý đơn hàng từ website\n✓  Nhập kho, kiểm kê, cảnh báo hết hàng\n✓  Thống kê doanh thu, xuất Excel\n\nDữ liệu dùng chung với website bán sách.",
+            Dock = DockStyle.Fill, ForeColor = Color.FromArgb(225, 234, 245), Font = new Font("Segoe UI", 10.5F),
+            BackColor = Color.Transparent, UseMnemonic = false
         });
-        brand.Controls.Add(new Label
+        var logo = new Panel { Dock = DockStyle.Top, Height = 76, BackColor = Color.Transparent };
+        logo.Paint += (_, e) =>
         {
-            Text = "📚 BookStore", Dock = DockStyle.Top, Height = 70, ForeColor = Color.White,
-            Font = new Font("Segoe UI Semibold", 24F)
-        });
+            using var font = new Font("Segoe UI", 24F, FontStyle.Bold);
+            using var icon = new Font("Segoe UI Emoji", 22F);
+            TextRenderer.DrawText(e.Graphics, "📚", icon, new Point(0, 8), Color.White);
+            var w = TextRenderer.MeasureText(e.Graphics, "Book", font, Size.Empty, TextFormatFlags.NoPadding).Width;
+            TextRenderer.DrawText(e.Graphics, "Book", font, new Point(50, 8), Color.White, TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(e.Graphics, "Store", font, new Point(50 + w, 8), Color.FromArgb(240, 163, 94), TextFormatFlags.NoPadding);
+        };
+        brand.Controls.Add(logo);
 
         // Bên phải: form đăng nhập
         var form = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(48, 60, 48, 30), ColumnCount = 1 };
@@ -57,7 +78,8 @@ public class LoginForm : Form
         _error = new Label { AutoSize = true, ForeColor = Ui.Danger, MaximumSize = new Size(360, 0), Margin = new Padding(3, 8, 3, 8) };
         form.Controls.Add(_error);
         _login = Ui.Button("Đăng nhập", async (_, _) => await LoginAsync(), ButtonKind.Primary, 360);
-        _login.Height = 42;
+        _login.Height = 46;
+        _login.Font = Ui.BoldFont;
         _login.AutoSize = false;
         _login.Dock = DockStyle.Top;
         form.Controls.Add(_login);

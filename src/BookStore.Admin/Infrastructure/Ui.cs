@@ -6,17 +6,20 @@ namespace BookStore.Admin.Infrastructure;
 /// <summary>Giao diện thống nhất cho mọi màn hình: màu, font, nút, lưới dữ liệu, hộp thoại.</summary>
 public static class Ui
 {
-    public static readonly Color Primary = Color.FromArgb(31, 78, 121);
-    public static readonly Color PrimaryDark = Color.FromArgb(23, 42, 61);
-    public static readonly Color Accent = Color.FromArgb(196, 98, 45);
-    public static readonly Color Success = Color.FromArgb(47, 138, 90);
-    public static readonly Color Danger = Color.FromArgb(185, 56, 56);
-    public static readonly Color Warning = Color.FromArgb(214, 158, 46);
-    public static readonly Color Background = Color.FromArgb(244, 241, 235);
+    // Bảng màu đồng bộ với website: xanh mực + cam đất, nền xanh xám nhạt
+    public static readonly Color Primary = Color.FromArgb(37, 99, 166);
+    public static readonly Color PrimaryDark = Color.FromArgb(17, 36, 61);
+    public static readonly Color PrimaryLight = Color.FromArgb(225, 236, 250);
+    public static readonly Color Accent = Color.FromArgb(217, 98, 43);
+    public static readonly Color Success = Color.FromArgb(34, 150, 94);
+    public static readonly Color Danger = Color.FromArgb(214, 69, 69);
+    public static readonly Color Warning = Color.FromArgb(232, 160, 36);
+    public static readonly Color Purple = Color.FromArgb(124, 77, 196);
+    public static readonly Color Background = Color.FromArgb(242, 245, 250);
     public static readonly Color Surface = Color.White;
-    public static readonly Color Border = Color.FromArgb(225, 219, 208);
-    public static readonly Color Muted = Color.FromArgb(107, 114, 128);
-    public static readonly Color LowStockBack = Color.FromArgb(253, 236, 234);
+    public static readonly Color Border = Color.FromArgb(224, 230, 239);
+    public static readonly Color Muted = Color.FromArgb(100, 112, 130);
+    public static readonly Color LowStockBack = Color.FromArgb(255, 236, 233);
 
     public static readonly Font BaseFont = new("Segoe UI", 10F);
     public static readonly Font BoldFont = new("Segoe UI", 10F, FontStyle.Bold);
@@ -67,7 +70,7 @@ public static class Ui
             Text = text,
             AutoSize = width == 0,
             Width = width == 0 ? 90 : width,
-            Height = 34,
+            Height = 36,
             Padding = new Padding(10, 0, 10, 0),
             FlatStyle = FlatStyle.Flat,
             Font = BaseFont,
@@ -76,16 +79,18 @@ public static class Ui
             UseVisualStyleBackColor = false,
             UseMnemonic = false
         };
-        var (back, fore, border) = kind switch
+        var (back, fore, border, hover) = kind switch
         {
-            ButtonKind.Primary => (Primary, Color.White, Primary),
-            ButtonKind.Danger => (Danger, Color.White, Danger),
-            ButtonKind.Success => (Success, Color.White, Success),
-            _ => (Surface, Color.FromArgb(35, 39, 47), Border)
+            ButtonKind.Primary => (Primary, Color.White, Primary, Color.FromArgb(29, 82, 140)),
+            ButtonKind.Danger => (Danger, Color.White, Danger, Color.FromArgb(184, 52, 52)),
+            ButtonKind.Success => (Success, Color.White, Success, Color.FromArgb(26, 125, 78)),
+            _ => (Surface, Color.FromArgb(35, 39, 47), Border, PrimaryLight)
         };
         b.BackColor = back;
         b.ForeColor = fore;
         b.FlatAppearance.BorderColor = border;
+        b.FlatAppearance.MouseOverBackColor = hover;   // đổi màu khi rê chuột
+        b.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(hover, 0.05f);
         if (onClick != null) b.Click += onClick;
         return b;
     }
@@ -134,19 +139,23 @@ public static class Ui
             GridColor = Border,
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
             ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
-            ColumnHeadersHeight = 38,
+            ColumnHeadersHeight = 42,
+            ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None,
             EnableHeadersVisualStyles = false,
             Font = BaseFont
         };
-        g.RowTemplate.Height = 34;
-        g.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(236, 241, 246);
-        g.ColumnHeadersDefaultCellStyle.ForeColor = PrimaryDark;
+        g.RowTemplate.Height = 36;
+        // Tiêu đề cột: nền xanh đậm, chữ trắng
+        g.ColumnHeadersDefaultCellStyle.BackColor = PrimaryDark;
+        g.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
         g.ColumnHeadersDefaultCellStyle.Font = BoldFont;
-        g.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(236, 241, 246);
-        g.DefaultCellStyle.SelectionBackColor = Color.FromArgb(214, 228, 242);
-        g.DefaultCellStyle.SelectionForeColor = Color.Black;
-        g.DefaultCellStyle.Padding = new Padding(4, 0, 4, 0);
-        g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(250, 249, 246);
+        g.ColumnHeadersDefaultCellStyle.SelectionBackColor = PrimaryDark;
+        g.ColumnHeadersDefaultCellStyle.SelectionForeColor = Color.White;
+        g.ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 0, 6, 0);
+        g.DefaultCellStyle.SelectionBackColor = PrimaryLight;
+        g.DefaultCellStyle.SelectionForeColor = PrimaryDark;
+        g.DefaultCellStyle.Padding = new Padding(6, 0, 6, 0);
+        g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 253);
         g.DataError += (_, e) => e.ThrowException = false;
         return g;
     }
@@ -196,6 +205,26 @@ public static class Ui
     }
 
     public static T? Selected<T>(this DataGridView g) where T : class => g.CurrentRow?.DataBoundItem as T;
+
+    /// <summary>Vẽ lại các thẻ (tab): thẻ đang chọn nền xanh chữ trắng, thẻ khác nền nhạt.</summary>
+    public static void StyleTabs(TabControl tabs)
+    {
+        tabs.DrawMode = TabDrawMode.OwnerDrawFixed;
+        tabs.SizeMode = TabSizeMode.Fixed;
+        tabs.ItemSize = new Size(180, 40);
+        tabs.DrawItem += (_, e) =>
+        {
+            bool selected = e.Index == tabs.SelectedIndex;
+            var rect = tabs.GetTabRect(e.Index);
+            using (var back = new SolidBrush(selected ? Primary : Color.FromArgb(232, 237, 245)))
+                e.Graphics.FillRectangle(back, rect);
+            if (selected)
+                using (var bar = new SolidBrush(Accent))
+                    e.Graphics.FillRectangle(bar, rect.Left, rect.Bottom - 3, rect.Width, 3);
+            TextRenderer.DrawText(e.Graphics, tabs.TabPages[e.Index].Text, selected ? BoldFont : BaseFont, rect,
+                selected ? Color.White : PrimaryDark, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        };
+    }
 
     /// <summary>Gán dữ liệu cho lưới và cố gắng giữ dòng đang chọn (theo khóa).</summary>
     public static void Bind<T>(this DataGridView g, IList<T> items, Func<T, object>? key = null) where T : class

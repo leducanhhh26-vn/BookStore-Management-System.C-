@@ -13,14 +13,14 @@ public class DashboardView : ViewBase
 {
     public override string Title => "Dashboard";
 
-    private readonly StatTile _books = new("Đầu sách đang bán", Ui.Primary);
-    private readonly StatTile _customers = new("Khách hàng", Ui.Success);
-    private readonly StatTile _orders = new("Tổng đơn hàng", Color.FromArgb(91, 63, 122));
-    private readonly StatTile _pending = new("Đơn chờ xác nhận", Ui.Warning);
-    private readonly StatTile _revenueMonth = new("Doanh thu tháng này", Ui.Accent);
-    private readonly StatTile _revenueToday = new("Doanh thu hôm nay", Ui.Accent);
-    private readonly StatTile _lowStock = new("Sách sắp hết hàng", Ui.Danger);
-    private readonly BarChart _chart = new() { Dock = DockStyle.Fill, ChartTitle = "Doanh thu 7 ngày gần nhất (đơn hoàn tất)" };
+    private readonly StatTile _books = new("Đầu sách đang bán", Ui.Primary, "📚");
+    private readonly StatTile _customers = new("Khách hàng", Ui.Success, "👥");
+    private readonly StatTile _orders = new("Tổng đơn hàng", Ui.Purple, "🧾");
+    private readonly StatTile _pending = new("Đơn chờ xác nhận", Ui.Warning, "⏳");
+    private readonly StatTile _revenueMonth = new("Doanh thu tháng này", Ui.Accent, "📈");
+    private readonly StatTile _revenueToday = new("Doanh thu hôm nay", Color.FromArgb(14, 150, 160), "💰");
+    private readonly StatTile _lowStock = new("Sách sắp hết hàng", Ui.Danger, "⚠");
+    private readonly BarChart _chart = new() { Dock = DockStyle.Fill, ChartTitle = "Doanh thu 7 ngày gần nhất (đơn hoàn tất)", BarColor = Ui.Primary };
     private readonly DataGridView _topBooks = Ui.Grid();
     private readonly DataGridView _recent = Ui.Grid();
 
@@ -32,6 +32,13 @@ public class DashboardView : ViewBase
 
         var tiles = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, BackColor = Ui.Background };
         tiles.Controls.AddRange(new Control[] { _books, _customers, _orders, _pending, _revenueToday, _revenueMonth, _lowStock });
+        // Chia đều độ rộng để 7 ô luôn nằm trên một hàng (tối thiểu 170px, màn hình hẹp thì tự xuống dòng)
+        tiles.SizeChanged += (_, _) =>
+        {
+            var all = tiles.Controls.OfType<StatTile>().ToList();
+            int w = Math.Max(170, (tiles.ClientSize.Width - 14 * all.Count - 2) / all.Count);
+            foreach (var t in all) t.Width = w;
+        };
 
         // Liên kết từ Dashboard tới màn hình chức năng
         _books.LinkTo(() => Open<BooksView>());
@@ -85,11 +92,17 @@ public class DashboardView : ViewBase
         return Task.CompletedTask;
     }
 
+    /// <summary>Thẻ bo góc chứa biểu đồ / bảng.</summary>
     private static Control Card(Control inner, string? title)
     {
-        var panel = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Surface, Padding = new Padding(10), Margin = new Padding(0, 0, 12, 12) };
+        var panel = new RoundedPanel { Dock = DockStyle.Fill, Padding = new Padding(14, 12, 14, 16), Margin = new Padding(0, 0, 14, 14) };
         panel.Controls.Add(inner);
-        if (title != null) panel.Controls.Add(new Label { Text = title, Dock = DockStyle.Top, Height = 28, Font = Ui.HeaderFont });
+        if (title != null)
+            panel.Controls.Add(new Label
+            {
+                Text = title, Dock = DockStyle.Top, Height = 32, Font = Ui.HeaderFont, ForeColor = Ui.PrimaryDark,
+                BackColor = Ui.Surface, UseMnemonic = false
+            });
         return panel;
     }
 

@@ -39,8 +39,9 @@ public class BarChart : Control
         int top = 12;
         if (!string.IsNullOrEmpty(ChartTitle))
         {
-            using var titleFont = new Font("Segoe UI Semibold", 10.5F);
-            g.DrawString(ChartTitle, titleFont, Brushes.Black, 12, 8);
+            using var titleFont = new Font("Segoe UI Semibold", 11F);
+            using var titleBrush = new SolidBrush(Ui.PrimaryDark);
+            g.DrawString(ChartTitle, titleFont, titleBrush, 12, 8);
             top = 36;
         }
 
@@ -75,7 +76,9 @@ public class BarChart : Control
 
         float slot = plot.Width / (float)_data.Count;
         float barWidth = Math.Min(48, slot * 0.6f);
-        using var barBrush = new SolidBrush(BarColor);
+        // Cột chuyển sắc: sáng ở đỉnh, đậm ở chân
+        using var barBrush = new LinearGradientBrush(new Rectangle(0, plot.Top, 1, plot.Height + 1),
+            ControlPaint.Light(BarColor, 0.6f), BarColor, LinearGradientMode.Vertical);
         using var valueBrush = new SolidBrush(Color.FromArgb(55, 60, 70));
         int labelEvery = Math.Max(1, (int)Math.Ceiling(_data.Count / (plot.Width / 46f)));
 
@@ -130,31 +133,117 @@ public class BarChart : Control
     }
 }
 
-/// <summary>Ô thống kê nhanh (KPI) trên Dashboard.</summary>
+/// <summary>Khung nền trắng bo góc, có bóng nhẹ – dùng làm "thẻ" chứa biểu đồ, bảng trên Dashboard.</summary>
+public class RoundedPanel : Panel
+{
+    public int Radius { get; set; } = 14;
+    public Color CardColor { get; set; } = Ui.Surface;
+
+    public RoundedPanel()
+    {
+        DoubleBuffered = true;
+        ResizeRedraw = true;
+        BackColor = Ui.Background;
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var rect = new Rectangle(0, 0, Width - 1, Height - 3);
+        using (var shadowPath = RoundRect(new Rectangle(1, 3, Width - 3, Height - 4), Radius))
+        using (var shadow = new SolidBrush(Color.FromArgb(18, 17, 36, 61)))
+            e.Graphics.FillPath(shadow, shadowPath);
+        using var path = RoundRect(rect, Radius);
+        using var fill = new SolidBrush(CardColor);
+        using var pen = new Pen(Ui.Border);
+        e.Graphics.FillPath(fill, path);
+        e.Graphics.DrawPath(pen, path);
+    }
+
+    internal static GraphicsPath RoundRect(Rectangle r, int radius)
+    {
+        int d = radius * 2;
+        var p = new GraphicsPath();
+        p.AddArc(r.Left, r.Top, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Top, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+}
+
+/// <summary>Ô thống kê nhanh (KPI) trên Dashboard: bo góc, biểu tượng trong vòng tròn màu, số liệu nổi bật.</summary>
 public class StatTile : Panel
 {
     private readonly Label _value;
     private readonly Label _caption;
+    private readonly Color _accent;
+    private readonly string _icon;
+    private bool _hover;
 
-    public StatTile(string caption, Color accent)
+    public StatTile(string caption, Color accent, string icon = "")
     {
-        Width = 220;
-        Height = 92;
-        BackColor = Ui.Surface;
-        Margin = new Padding(0, 0, 12, 12);
-        Padding = new Padding(16, 12, 12, 12);
+        _accent = accent;
+        _icon = icon;
+        Width = 236;
+        Height = 104;
+        DoubleBuffered = true;
+        ResizeRedraw = true;
+        BackColor = Ui.Background;
+        Margin = new Padding(0, 0, 14, 14);
+        Padding = new Padding(22, 14, 10, 10);
 
-        var bar = new Panel { Dock = DockStyle.Left, Width = 5, BackColor = accent };
-        _caption = new Label { Text = caption, Dock = DockStyle.Top, Height = 24, ForeColor = Ui.Muted, Font = Ui.BaseFont, Padding = new Padding(10, 0, 0, 0) };
-        _value = new Label { Text = "—", Dock = DockStyle.Fill, Font = new Font("Segoe UI Semibold", 17F), ForeColor = Ui.PrimaryDark, Padding = new Padding(8, 0, 0, 0) };
+        // Dòng tiêu đề chừa chỗ bên phải cho biểu tượng; dòng số liệu dùng toàn bộ chiều ngang
+        _caption = new Label
+        {
+            Text = caption, Dock = DockStyle.Top, Height = 30, ForeColor = Ui.Muted, Font = Ui.BaseFont,
+            BackColor = Color.Transparent, UseMnemonic = false, Padding = new Padding(0, 0, 44, 0), AutoEllipsis = true
+        };
+        _value = new Label
+        {
+            Text = "—", Dock = DockStyle.Fill, Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = accent,
+            BackColor = Color.Transparent, UseMnemonic = false
+        };
         Controls.Add(_value);
         Controls.Add(_caption);
-        Controls.Add(bar);
     }
 
     public string Value
     {
         set => _value.Text = value;
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        var rect = new Rectangle(0, 0, Width - 1, Height - 4);
+
+        // Bóng đổ + nền trắng bo góc
+        using (var shadowPath = RoundedPanel.RoundRect(new Rectangle(1, 4, Width - 3, Height - 5), 14))
+        using (var shadow = new SolidBrush(Color.FromArgb(_hover ? 40 : 20, 17, 36, 61)))
+            g.FillPath(shadow, shadowPath);
+        using var path = RoundedPanel.RoundRect(rect, 14);
+        using (var fill = new SolidBrush(Ui.Surface)) g.FillPath(fill, path);
+        using (var pen = new Pen(_hover ? _accent : Ui.Border, _hover ? 1.6f : 1f)) g.DrawPath(pen, path);
+
+        // Vạch màu bên trái
+        using (var bar = new SolidBrush(_accent))
+        using (var barPath = RoundedPanel.RoundRect(new Rectangle(0, 14, 5, rect.Height - 28), 2))
+            g.FillPath(bar, barPath);
+
+        // Biểu tượng trong vòng tròn màu nhạt ở góc phải
+        if (_icon.Length > 0)
+        {
+            var circle = new Rectangle(Width - 50, 12, 36, 36);
+            using (var tint = new SolidBrush(Color.FromArgb(34, _accent))) g.FillEllipse(tint, circle);
+            using var iconFont = new Font("Segoe UI Emoji", 13F);
+            TextRenderer.DrawText(g, _icon, iconFont, circle, _accent,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
     }
 
     /// <summary>Biến ô thành liên kết: bấm vào bất kỳ đâu trên ô sẽ gọi <paramref name="open"/>.</summary>
@@ -165,6 +254,8 @@ public class StatTile : Panel
         {
             c.Cursor = Cursors.Hand;
             c.Click += async (_, _) => await open();
+            c.MouseEnter += (_, _) => { _hover = true; Invalidate(); };
+            c.MouseLeave += (_, _) => { _hover = ClientRectangle.Contains(PointToClient(MousePosition)); Invalidate(); };
         }
     }
 }

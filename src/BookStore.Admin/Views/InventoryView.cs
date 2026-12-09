@@ -43,6 +43,7 @@ public class InventoryView : ViewBase
 
     public InventoryView(ServiceRunner services, AppSession session) : base(services, session)
     {
+        Ui.StyleTabs(_tabs);
         _tabs.TabPages.Add(BuildStockTab());
         _tabs.TabPages.Add(BuildReceiptTab());
         _tabs.TabPages.Add(BuildLogTab());

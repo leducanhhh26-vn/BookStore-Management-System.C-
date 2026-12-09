@@ -36,6 +36,7 @@ public class ReportsView : ViewBase
         _to.Value = DateTime.Today;
         _grouping.Items.AddRange(new object[] { "Theo ngày", "Theo tháng" });
         _grouping.SelectedIndex = 0;
+        Ui.StyleTabs(_tabs);
 
         var toolbar = Ui.Toolbar();
         toolbar.Controls.Add(Ui.Label("Từ ngày"));

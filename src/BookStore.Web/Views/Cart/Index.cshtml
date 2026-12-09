@@ -5,7 +5,7 @@
     var remainForFree = BookStore.Business.Common.ShippingPolicy.FreeShippingThreshold - Model.Subtotal;
 }
 <div class="container mt-4">
-    <h1 class="h4 mb-3">Giỏ hàng <span class="text-muted fs-6">(@Model.TotalQuantity sản phẩm)</span></h1>
+    <h1 class="page-title"><i class="bi bi-bag"></i> Giỏ hàng <span class="text-muted fs-6">(@Model.TotalQuantity sản phẩm)</span></h1>
 
     @if (Model.Lines.Count == 0)
     {
@@ -56,12 +56,22 @@
             </div>
             <div class="col-lg-4">
                 <div class="card-surface p-4 summary-card">
-                    <h2 class="h6">Tóm tắt đơn hàng</h2>
+                    <h2 class="summary-title"><i class="bi bi-receipt"></i> Tóm tắt đơn hàng</h2>
                     <div class="d-flex justify-content-between"><span>Tạm tính</span><span>@Format.Money(Model.Subtotal)</span></div>
                     <div class="d-flex justify-content-between"><span>Phí vận chuyển</span><span>@(shipping == 0 ? "Miễn phí" : Format.Money(shipping))</span></div>
+                    @{
+                        var progress = (int)Math.Min(100, Model.Subtotal * 100 / BookStore.Business.Common.ShippingPolicy.FreeShippingThreshold);
+                    }
+                    <div class="ship-progress mt-2" role="progressbar" aria-valuenow="@progress" aria-valuemin="0" aria-valuemax="100">
+                        <div class="bar" style="width: @progress%"></div>
+                    </div>
                     @if (remainForFree > 0)
                     {
-                        <div class="small text-muted mt-1">Mua thêm @Format.Money(remainForFree) để được miễn phí vận chuyển.</div>
+                        <div class="small text-muted mt-1"><i class="bi bi-truck"></i> Mua thêm <strong>@Format.Money(remainForFree)</strong> để được miễn phí vận chuyển.</div>
+                    }
+                    else
+                    {
+                        <div class="small text-success mt-1"><i class="bi bi-check-circle"></i> Đơn hàng được miễn phí vận chuyển.</div>
                     }
                     <hr />
                     <div class="d-flex justify-content-between fw-bold fs-5"><span>Tổng cộng</span><span class="price">@Format.Money(Model.Subtotal + shipping)</span></div>

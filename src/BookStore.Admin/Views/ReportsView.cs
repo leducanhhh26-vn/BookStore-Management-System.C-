@@ -56,6 +56,7 @@ public class ReportsView : ViewBase
         _revenueGrid.Col("BookRevenue", "Doanh thu sách", 110, "money");
         _revenueGrid.Col("ShippingFee", "Phí vận chuyển", 100, "money");
         _revenueGrid.Col("Total", "Tổng thu", 110, "money");
+        _revenueGrid.Col("BooksSold", "Sách bán được (số lượng)", 320);
         var revenuePage = new TabPage("💰 Doanh thu") { BackColor = Ui.Surface, Padding = new Padding(10) };
         revenuePage.Controls.Add(_revenueGrid);
         revenuePage.Controls.Add(_revenueSummary);
@@ -148,7 +149,7 @@ public class ReportsView : ViewBase
             var period = $"Từ {_from.Value:dd/MM/yyyy} đến {_to.Value:dd/MM/yyyy}";
 
             var ws = Sheet(wb, "Doanh thu", "BÁO CÁO DOANH THU", period,
-                new[] { "Thời gian", "Số đơn hoàn tất", "Doanh thu sách", "Phí vận chuyển", "Tổng thu" });
+                new[] { "Thời gian", "Số đơn hoàn tất", "Doanh thu sách", "Phí vận chuyển", "Tổng thu", "Sách bán được (số lượng)" });
             int row = 5;
             foreach (var r in _revenue)
             {
@@ -157,6 +158,7 @@ public class ReportsView : ViewBase
                 ws.Cell(row, 3).Value = r.BookRevenue;
                 ws.Cell(row, 4).Value = r.ShippingFee;
                 ws.Cell(row, 5).Value = r.Total;
+                ws.Cell(row, 6).Value = r.BooksSold;
                 row++;
             }
             ws.Cell(row, 1).Value = "TỔNG CỘNG";
@@ -166,7 +168,9 @@ public class ReportsView : ViewBase
             ws.Cell(row, 5).FormulaA1 = $"SUM(E5:E{row - 1})";
             ws.Row(row).Style.Font.Bold = true;
             ws.Range(5, 3, row, 5).Style.NumberFormat.Format = "#,##0";
-            ws.Columns().AdjustToContents();
+            ws.Columns(1, 5).AdjustToContents();
+            ws.Column(6).Width = 80;
+            ws.Column(6).Style.Alignment.WrapText = true;
 
             ws = Sheet(wb, "Sách bán chạy", "SÁCH BÁN CHẠY", period, new[] { "Hạng", "Tên sách", "Số lượng bán", "Doanh thu" });
             row = 5;

@@ -255,4 +255,32 @@ public class ReportServiceTests
         Assert.Equal(1, top[1].Quantity);
         Assert.Equal(250000, top[1].Revenue);
     }
+
+    [Fact]
+    public async Task Revenue_ListsBooksSoldPerPeriod_MatchingOrderDetails()
+    {
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection("DataSource=:memory:");
+        connection.Open();
+        await using var db = new BookStoreDbContext(new DbContextOptionsBuilder<BookStoreDbContext>().UseSqlite(connection).Options);
+        db.Database.EnsureCreated();
+        await DbSeeder.SeedAsync(db);
+
+        var from = DateTime.Today.AddDays(-364);
+        var points = await new ReportService(db).GetRevenueAsync(from, DateTime.Today, RevenueGrouping.Month);
+
+        Assert.Contains(points, p => p.OrderCount > 0);
+        Assert.All(points, p => Assert.Equal(p.OrderCount == 0, p.BooksSold == ""));
+
+        // Mỗi tháng: tổng số lượng ghi trong chuỗi "Tên (xSL)" khớp chi tiết đơn hoàn tất
+        foreach (var p in points.Where(p => p.OrderCount > 0))
+        {
+            var end = p.Start.AddMonths(1);
+            var expected = await db.OrderDetails
+                .Where(d => d.Order!.Status == OrderStatus.Completed && d.Order.CompletedAt >= p.Start && d.Order.CompletedAt < end)
+                .SumAsync(d => d.Quantity);
+            var actual = System.Text.RegularExpressions.Regex.Matches(p.BooksSold, @"\(x(\d+)\)")
+                .Sum(m => int.Parse(m.Groups[1].Value));
+            Assert.Equal(expected, actual);
+        }
+    }
 }

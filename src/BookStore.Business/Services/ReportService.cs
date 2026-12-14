@@ -7,6 +7,9 @@ namespace BookStore.Business.Services;
 public record RevenuePoint(string Label, DateTime Start, int OrderCount, decimal BookRevenue, decimal ShippingFee)
 {
     public decimal Total => BookRevenue + ShippingFee;
+
+    /// <summary>Tên các sách đã bán trong mốc thời gian kèm số lượng, vd: "Đắc Nhân Tâm (x3), Nhà Giả Kim (x1)".</summary>
+    public string BooksSold { get; init; } = "";
 }
 
 public record TopBookItem(int BookId, string Title, int Quantity, decimal Revenue);
@@ -44,6 +47,14 @@ public class ReportService
     public ReportService(BookStoreDbContext db) => _db = db;
 
     private record CompletedRow(DateTime CompletedAt, decimal BookRevenue, decimal ShippingFee);
+    private record SoldBookRow(DateTime CompletedAt, int BookId, string Title, int Quantity);
+
+    /// <summary>Gộp các dòng sách bán thành chuỗi "Tên (xSL)", sắp theo số lượng giảm dần.</summary>
+    private static string FormatBooksSold(IEnumerable<SoldBookRow> rows) =>
+        string.Join(", ", rows.GroupBy(r => new { r.BookId, r.Title })
+            .Select(g => new { g.Key.Title, Qty = g.Sum(x => x.Quantity) })
+            .OrderByDescending(x => x.Qty).ThenBy(x => x.Title)
+            .Select(x => $"{x.Title} (x{x.Qty})"));
 
     private async Task<List<CompletedRow>> CompletedOrdersAsync(DateTime from, DateTime toExclusive) =>
         await _db.Orders.AsNoTracking()
@@ -85,6 +96,11 @@ public class ReportService
             to = new DateTime(to.Year, to.Month, 1).AddMonths(1).AddDays(-1);
         }
         var rows = await CompletedOrdersAsync(from, to.AddDays(1));
+        var end = to.AddDays(1);
+        var sold = await _db.OrderDetails.AsNoTracking()
+            .Where(d => d.Order!.Status == OrderStatus.Completed && d.Order.CompletedAt >= from && d.Order.CompletedAt < end)
+            .Select(d => new SoldBookRow(d.Order!.CompletedAt!.Value, d.BookId, d.Book!.Title, d.Quantity))
+            .ToListAsync();
 
         var points = new List<RevenuePoint>();
         if (grouping == RevenueGrouping.Day)
@@ -92,7 +108,10 @@ public class ReportService
             for (var d = from; d <= to; d = d.AddDays(1))
             {
                 var day = rows.Where(r => r.CompletedAt.Date == d).ToList();
-                points.Add(new RevenuePoint(d.ToString("dd/MM"), d, day.Count, day.Sum(r => r.BookRevenue), day.Sum(r => r.ShippingFee)));
+                points.Add(new RevenuePoint(d.ToString("dd/MM"), d, day.Count, day.Sum(r => r.BookRevenue), day.Sum(r => r.ShippingFee))
+                {
+                    BooksSold = FormatBooksSold(sold.Where(x => x.CompletedAt.Date == d))
+                });
             }
         }
         else
@@ -100,7 +119,10 @@ public class ReportService
             for (var m = from; m <= to; m = m.AddMonths(1))
             {
                 var month = rows.Where(r => r.CompletedAt.Year == m.Year && r.CompletedAt.Month == m.Month).ToList();
-                points.Add(new RevenuePoint(m.ToString("MM/yyyy"), m, month.Count, month.Sum(r => r.BookRevenue), month.Sum(r => r.ShippingFee)));
+                points.Add(new RevenuePoint(m.ToString("MM/yyyy"), m, month.Count, month.Sum(r => r.BookRevenue), month.Sum(r => r.ShippingFee))
+                {
+                    BooksSold = FormatBooksSold(sold.Where(x => x.CompletedAt.Year == m.Year && x.CompletedAt.Month == m.Month))
+                });
             }
         }
         return points;
